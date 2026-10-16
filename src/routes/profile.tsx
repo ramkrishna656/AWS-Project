@@ -24,7 +24,7 @@ function ProfileForm() {
             <div key={k}><Label htmlFor={k} className="mb-1.5 block">{l}</Label><Input id={k} disabled={k === "role"} value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} /></div>
           ))}
         </div>
-        <Button className="mt-5" onClick={() => { if (!form.name.trim()) return toast.error("Name is required"); api.updateProfile(form); toast.success("Profile saved"); }}>Save changes</Button>
+        <Button className="mt-5" onClick={() => { if (!form.name.trim()) { toast.error("Name is required"); return; } api.updateProfile(form); toast.success("Profile saved"); }}>Save changes</Button>
       </Panel>
       <Panel title="Session & data">
         <div className="flex flex-wrap gap-2">

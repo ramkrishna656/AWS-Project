@@ -29,7 +29,7 @@ function AttendancePage() {
   const list = records.filter((r) => !filter || r.studentId === filter).sort((a, b) => b.date.localeCompare(a.date));
 
   function mark() {
-    if (!form.courseId || !form.studentId || !form.date) return toast.error("Select course, student and date");
+    if (!form.courseId || !form.studentId || !form.date) { toast.error("Select course, student and date"); return; }
     try { api.create("attendance", form); toast.success("Attendance marked"); } catch (e) { toast.error((e as Error).message); }
   }
 

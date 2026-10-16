@@ -25,7 +25,7 @@ const PAGE = 8;
 export function CrudPage({ title, collection, noun, fields }: { title: string; collection: Exclude<Collection, "attendance">; noun: string; fields: Field[] }) {
   const rows = useDB((d) => d[collection]) as unknown as Record<string, string>[];
   const [q, setQ] = useState("");
-  const [sort, setSort] = useState<{ key: string; dir: 1 | -1 }>({ key: fields[0].key, dir: 1 });
+  const [sort, setSort] = useState<{ key: string; dir: 1 | -1 }>({ key: fields[0]!.key, dir: 1 });
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<Record<string, string> | null>(null);
   const [viewing, setViewing] = useState<Record<string, string> | null>(null);
@@ -87,7 +87,7 @@ export function CrudPage({ title, collection, noun, fields }: { title: string; c
               </thead>
               <tbody>
                 {visible.map((r) => (
-                  <tr key={r.id} className="border-b last:border-0 hover:bg-muted/50">
+                  <tr key={r["id"]} className="border-b last:border-0 hover:bg-muted/50">
                     {cols.map((f) => <td key={f.key} className="max-w-xs truncate px-3 py-3">{display(f, r)}</td>)}
                     <td className="whitespace-nowrap px-3 py-2 text-right">
                       <Button size="icon" variant="ghost" aria-label="View" onClick={() => setViewing(r)}><Eye className="h-4 w-4" /></Button>
@@ -154,7 +154,7 @@ export function CrudPage({ title, collection, noun, fields }: { title: string; c
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={() => { api.remove(collection, deleting!.id); toast.success(`${noun} deleted`); setDeleting(null); }}>Delete</AlertDialogAction>
+            <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={() => { api.remove(collection, deleting!["id"]!); toast.success(`${noun} deleted`); setDeleting(null); }}>Delete</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

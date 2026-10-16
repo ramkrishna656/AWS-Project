@@ -24,22 +24,22 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 const daysAgo = (n: number) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
 
 function seed(): DB {
-  const depts = ["Computer Science", "Electronics", "Mechanical", "Business"];
+  const depts: string[] = ["Computer Science", "Electronics", "Mechanical", "Business"];
   const names = ["Aarav Sharma", "Priya Nair", "Rohan Das", "Ananya Iyer", "Vikram Rao", "Sneha Patel", "Kabir Mehta", "Isha Gupta", "Arjun Reddy", "Meera Joshi", "Dev Malhotra", "Tara Sen"];
   const students: Student[] = names.map((n, i) => ({
-    id: uid(), name: n, email: n.split(" ")[0].toLowerCase() + "@campus.edu", rollNo: `SC${2400 + i}`,
-    department: depts[i % 4], year: String((i % 4) + 1), createdAt: daysAgo(i * 3),
+    id: uid(), name: n, email: n.split(" ")[0]!.toLowerCase() + "@campus.edu", rollNo: `SC${2400 + i}`,
+    department: depts[i % 4]!, year: String((i % 4) + 1), createdAt: daysAgo(i * 3),
   }));
   const faculty: Faculty[] = [
     ["Dr. Kavita Rao", "Professor"], ["Dr. Sameer Khan", "Associate Professor"], ["Prof. Leela Menon", "Assistant Professor"], ["Dr. Rajiv Bose", "Professor"],
-  ].map(([n, d], i) => ({ id: uid(), name: n, email: n.split(" ")[1].toLowerCase() + "@campus.edu", employeeId: `EMP${100 + i}`, department: depts[i], designation: d }));
+  ].map(([n, d], i) => ({ id: uid(), name: n!, email: n!.split(" ")[1]!.toLowerCase() + "@campus.edu", employeeId: `EMP${100 + i}`, department: depts[i]!, designation: d! }));
   const courses: Course[] = [
     ["CS101", "Data Structures"], ["EC201", "Digital Circuits"], ["ME110", "Thermodynamics"], ["BA150", "Marketing Basics"], ["CS210", "Web Development"],
-  ].map(([c, n], i) => ({ id: uid(), code: c, name: n, department: depts[i % 4], credits: String(3 + (i % 2)), facultyId: faculty[i % 4].id }));
+  ].map(([c, n], i) => ({ id: uid(), code: c, name: n, department: depts[i % 4]!, credits: String(3 + (i % 2)), facultyId: faculty[i % 4].id }));
   const statuses: AttendanceStatus[] = ["Present", "Present", "Present", "Late", "Absent"];
   const attendance: Attendance[] = [];
   for (let d = 0; d < 6; d++)
-    students.slice(0, 8).forEach((s, i) => attendance.push({ id: uid(), studentId: s.id, courseId: courses[i % 5].id, date: daysAgo(d), status: statuses[(i + d) % 5] }));
+    students.slice(0, 8).forEach((s, i) => attendance.push({ id: uid(), studentId: s.id, courseId: courses[i % 5]!.id, date: daysAgo(d), status: statuses[(i + d) % 5]! }));
   const announcements: Announcement[] = [
     { id: uid(), title: "Mid-term exams schedule released", content: "Mid-term exams begin next Monday. Check the notice board for timings.", category: "Academic", date: daysAgo(1), author: "Exam Cell" },
     { id: uid(), title: "Annual Tech Fest registrations open", content: "Register your teams for hackathon, robotics and quiz events.", category: "Event", date: daysAgo(3), author: "Student Council" },
