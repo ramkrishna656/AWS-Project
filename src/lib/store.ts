@@ -1,14 +1,17 @@
 import { useSyncExternalStore } from "react";
+import { supabase } from "@/integrations/supabase/client";
 
-export type Student = { id: string; name: string; email: string; rollNo: string; department: string; year: string; createdAt: string };
-export type Faculty = { id: string; name: string; email: string; employeeId: string; department: string; designation: string };
+export type Role = "admin" | "faculty" | "student";
+export type Student = { id: string; userId: string; name: string; email: string; rollNo: string; department: string; year: string; createdAt: string };
+export type Faculty = { id: string; userId: string; name: string; email: string; employeeId: string; department: string; designation: string };
 export type Course = { id: string; code: string; name: string; department: string; credits: string; facultyId: string };
 export type AttendanceStatus = "Present" | "Absent" | "Late";
 export type Attendance = { id: string; studentId: string; courseId: string; date: string; status: AttendanceStatus };
 export type Announcement = { id: string; title: string; content: string; category: string; date: string; author: string };
-export type User = { name: string; email: string; role: string; phone: string };
+export type User = { id: string; name: string; email: string; role: Role | null; phone: string };
 
 export type DB = {
+  ready: boolean;
   user: User | null;
   students: Student[];
   faculty: Faculty[];
@@ -18,79 +21,103 @@ export type DB = {
 };
 export type Collection = "students" | "faculty" | "courses" | "attendance" | "announcements";
 
-const KEY = "smart-campus-db-v1";
-export const DEMO = { email: "admin@campus.edu", password: "admin123" };
-const uid = () => Math.random().toString(36).slice(2, 10);
-const daysAgo = (n: number) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
-
-function seed(): DB {
-  const depts: string[] = ["Computer Science", "Electronics", "Mechanical", "Business"];
-  const names = ["Aarav Sharma", "Priya Nair", "Rohan Das", "Ananya Iyer", "Vikram Rao", "Sneha Patel", "Kabir Mehta", "Isha Gupta", "Arjun Reddy", "Meera Joshi", "Dev Malhotra", "Tara Sen"];
-  const students: Student[] = names.map((n, i) => ({
-    id: uid(), name: n, email: n.split(" ")[0]!.toLowerCase() + "@campus.edu", rollNo: `SC${2400 + i}`,
-    department: depts[i % 4]!, year: String((i % 4) + 1), createdAt: daysAgo(i * 3),
-  }));
-  const faculty: Faculty[] = [
-    ["Dr. Kavita Rao", "Professor"], ["Dr. Sameer Khan", "Associate Professor"], ["Prof. Leela Menon", "Assistant Professor"], ["Dr. Rajiv Bose", "Professor"],
-  ].map(([n, d], i) => ({ id: uid(), name: n!, email: n!.split(" ")[1]!.toLowerCase() + "@campus.edu", employeeId: `EMP${100 + i}`, department: depts[i]!, designation: d! }));
-  const courses: Course[] = [
-    ["CS101", "Data Structures"], ["EC201", "Digital Circuits"], ["ME110", "Thermodynamics"], ["BA150", "Marketing Basics"], ["CS210", "Web Development"],
-  ].map(([c, n], i) => ({ id: uid(), code: c!, name: n!, department: depts[i % 4]!, credits: String(3 + (i % 2)), facultyId: faculty[i % 4]!.id }));
-  const statuses: AttendanceStatus[] = ["Present", "Present", "Present", "Late", "Absent"];
-  const attendance: Attendance[] = [];
-  for (let d = 0; d < 6; d++)
-    students.slice(0, 8).forEach((s, i) => attendance.push({ id: uid(), studentId: s.id, courseId: courses[i % 5]!.id, date: daysAgo(d), status: statuses[(i + d) % 5]! }));
-  const announcements: Announcement[] = [
-    { id: uid(), title: "Mid-term exams schedule released", content: "Mid-term exams begin next Monday. Check the notice board for timings.", category: "Academic", date: daysAgo(1), author: "Exam Cell" },
-    { id: uid(), title: "Annual Tech Fest registrations open", content: "Register your teams for hackathon, robotics and quiz events.", category: "Event", date: daysAgo(3), author: "Student Council" },
-    { id: uid(), title: "Library hours extended", content: "The central library will stay open until 10 PM during exams.", category: "General", date: daysAgo(5), author: "Librarian" },
-  ];
-  return { user: null, students, faculty, courses, attendance, announcements };
-}
-
-let db: DB | null = null;
+const empty: DB = { ready: false, user: null, students: [], faculty: [], courses: [], attendance: [], announcements: [] };
+let db: DB = empty;
 const listeners = new Set<() => void>();
-function load(): DB {
-  if (db) return db;
-  if (typeof window === "undefined") return (db = seed());
-  try { const raw = localStorage.getItem(KEY); db = raw ? JSON.parse(raw) : seed(); } catch { db = seed(); }
-  return db!;
-}
-function commit(next: DB) {
-  db = next;
-  try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* ignore */ }
-  listeners.forEach((l) => l());
-}
+const set = (patch: Partial<DB>) => { db = { ...db, ...patch }; listeners.forEach((l) => l()); };
 const subscribe = (l: () => void) => { listeners.add(l); return () => listeners.delete(l); };
 
 export function useDB<T>(sel: (d: DB) => T): T {
-  return useSyncExternalStore(subscribe, () => sel(load()), () => sel(load()));
+  return useSyncExternalStore(subscribe, () => sel(db), () => sel(empty));
+}
+
+const camel = (k: string) => k.replace(/_(\w)/g, (_, c: string) => c.toUpperCase());
+const snake = (k: string) => k.replace(/[A-Z]/g, (c) => "_" + c.toLowerCase());
+function fromRow<T>(row: Record<string, unknown>): T {
+  return Object.fromEntries(Object.entries(row).map(([k, v]) => [camel(k), v == null ? "" : String(v)])) as T;
+}
+function toRow(item: Record<string, unknown>) {
+  return Object.fromEntries(
+    Object.entries(item).filter(([k]) => k !== "id" && k !== "userId").map(([k, v]) => [snake(k), v === "" ? null : v]),
+  );
+}
+
+const ORDER: Record<Collection, string> = { students: "name", faculty: "name", courses: "code", attendance: "date", announcements: "date" };
+
+async function loadTable(k: Collection) {
+  const { data, error } = await supabase.from(k).select("*").order(ORDER[k], { ascending: k === "students" || k === "faculty" || k === "courses" });
+  if (error) throw error;
+  set({ [k]: (data ?? []).map((r) => fromRow(r as Record<string, unknown>)) } as Partial<DB>);
+}
+
+export async function refresh() {
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) { set({ ...empty, ready: true }); return; }
+  const [{ data: profile }, { data: roles }] = await Promise.all([
+    supabase.from("profiles").select("*").eq("id", auth.user.id).maybeSingle(),
+    supabase.from("user_roles").select("role").eq("user_id", auth.user.id),
+  ]);
+  const rank: Role[] = ["admin", "faculty", "student"];
+  const role = rank.find((r) => roles?.some((x) => x.role === r)) ?? null;
+  set({ user: { id: auth.user.id, name: profile?.full_name || auth.user.email || "", email: profile?.email || auth.user.email || "", phone: profile?.phone ?? "", role } });
+  await Promise.all((["students", "faculty", "courses", "attendance", "announcements"] as Collection[]).map(loadTable));
+  set({ ready: true });
+}
+
+let started = false;
+export function startAuthSync() {
+  if (started || typeof window === "undefined") return;
+  started = true;
+  void refresh();
+  supabase.auth.onAuthStateChange((event) => {
+    if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "USER_UPDATED") setTimeout(() => void refresh(), 0);
+  });
+}
+
+function fail(error: { message: string; code?: string } | null) {
+  if (!error) return;
+  if (error.code === "23505") throw new Error("Attendance already marked for this student, course and date");
+  if (error.code === "42501") throw new Error("You don't have permission to do that");
+  throw new Error(error.message);
 }
 
 export const api = {
-  login(email: string, password: string) {
-    if (email.trim().toLowerCase() !== DEMO.email || password !== DEMO.password) throw new Error("Invalid email or password");
-    commit({ ...load(), user: load().user ?? { name: "Campus Admin", email: DEMO.email, role: "Administrator", phone: "+91 98765 43210" } });
+  async login(email: string, password: string) {
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    if (error) throw new Error(error.message === "Invalid login credentials" ? "Invalid email or password" : error.message);
   },
-  logout() { commit({ ...load(), user: null }); },
-  updateProfile(u: User) { commit({ ...load(), user: u }); },
-  create<K extends Collection>(k: K, item: Omit<DB[K][number], "id">) {
-    const d = load();
-    if (k === "attendance") assertUniqueAttendance(d, item as Attendance);
-    commit({ ...d, [k]: [{ ...item, id: uid() }, ...d[k]] });
+  async logout() { await supabase.auth.signOut(); },
+  async updateProfile(u: User) {
+    const { error } = await supabase.from("profiles").update({ full_name: u.name, phone: u.phone }).eq("id", u.id);
+    fail(error);
+    await refresh();
   },
-  update<K extends Collection>(k: K, id: string, item: Partial<DB[K][number]>) {
-    const d = load();
-    const list = d[k] as { id: string }[];
-    const merged = { ...list.find((x) => x.id === id), ...item } as Attendance;
-    if (k === "attendance") assertUniqueAttendance(d, merged, id);
-    commit({ ...d, [k]: list.map((x) => (x.id === id ? { ...x, ...item } : x)) });
+  async create<K extends Collection>(k: K, item: Omit<DB[K][number], "id">) {
+    if (k === "attendance") assertUniqueAttendance(db, item as Attendance);
+    const { error } = await supabase.from(k).insert(toRow(item as Record<string, unknown>) as never);
+    fail(error);
+    await loadTable(k);
   },
-  remove(k: Collection, id: string) {
-    const d = load();
-    commit({ ...d, [k]: (d[k] as { id: string }[]).filter((x) => x.id !== id) });
+  async update<K extends Collection>(k: K, id: string, item: Partial<DB[K][number]>) {
+    const { error } = await supabase.from(k).update(toRow(item as Record<string, unknown>) as never).eq("id", id);
+    fail(error);
+    await loadTable(k);
   },
-  reset() { commit({ ...seed(), user: load().user }); },
+  async remove(k: Collection, id: string) {
+    const { error } = await supabase.from(k).delete().eq("id", id);
+    fail(error);
+    await loadTable(k);
+  },
+};
+
+/** Who can change what. The database enforces the same rules. */
+export const PERMISSIONS = {
+  manageRecords: (r: Role | null) => r === "admin",
+  manageAttendance: (r: Role | null) => r === "admin" || r === "faculty",
+  manageAnnouncements: (r: Role | null) => r === "admin" || r === "faculty",
+  viewStudents: (r: Role | null) => r === "admin" || r === "faculty",
+  viewFaculty: (r: Role | null) => r === "admin" || r === "faculty",
+  manageAccounts: (r: Role | null) => r === "admin",
 };
 
 export function assertUniqueAttendance(d: Pick<DB, "attendance">, a: Pick<Attendance, "studentId" | "courseId" | "date">, ignoreId?: string) {
