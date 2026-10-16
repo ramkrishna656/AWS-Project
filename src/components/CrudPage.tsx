@@ -112,7 +112,7 @@ export function CrudPage({ title, collection, noun, fields }: { title: string; c
 
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent className="max-h-[90vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>{editing?.id ? "Edit" : "Add"} {noun}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{editing?.["id"] ? "Edit" : "Add"} {noun}</DialogTitle></DialogHeader>
           <div className="grid gap-4 sm:grid-cols-2">
             {fields.map((f) => (
               <div key={f.key} className={f.type === "textarea" ? "sm:col-span-2" : ""}>
