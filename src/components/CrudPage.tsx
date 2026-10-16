@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { AppShell, Panel } from "@/components/AppShell";
-import { api, useDB, type Collection } from "@/lib/store";
+import { api, useDB, type Collection, type Role } from "@/lib/store";
 
 export type Field = {
   key: string;
@@ -22,7 +22,7 @@ export type Field = {
 
 const PAGE = 8;
 
-export function CrudPage({ title, collection, noun, fields }: { title: string; collection: Exclude<Collection, "attendance">; noun: string; fields: Field[] }) {
+export function CrudPage({ title, collection, noun, fields, canEdit, allow }: { title: string; collection: Exclude<Collection, "attendance">; noun: string; fields: Field[]; canEdit: boolean; allow?: Role[] }) {
   const rows = useDB((d) => d[collection]) as unknown as Record<string, string>[];
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 }>({ key: fields[0]!.key, dir: 1 });
@@ -45,7 +45,8 @@ export function CrudPage({ title, collection, noun, fields }: { title: string; c
 
   const display = (f: Field, r: Record<string, string>) => f.render ? f.render(r) : f.options ? f.options.find((o) => o.value === r[f.key])?.label ?? "—" : r[f.key] || "—";
 
-  function save() {
+  const [busy, setBusy] = useState(false);
+  async function save() {
     if (!editing) return;
     const errs: Record<string, string> = {};
     fields.forEach((f) => {
@@ -56,13 +57,16 @@ export function CrudPage({ title, collection, noun, fields }: { title: string; c
     setErrors(errs);
     if (Object.keys(errs).length) return;
     const { id, ...data } = editing;
-    if (id) api.update(collection, id, data); else api.create(collection, data as never);
-    toast.success(`${noun} ${id ? "updated" : "added"}`);
-    setEditing(null);
+    setBusy(true);
+    try {
+      if (id) await api.update(collection, id, data); else await api.create(collection, data as never);
+      toast.success(`${noun} ${id ? "updated" : "added"}`);
+      setEditing(null);
+    } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
   }
 
   return (
-    <AppShell title={title} actions={<Button onClick={() => { setErrors({}); setEditing({}); }}><Plus className="h-4 w-4" /><span className="hidden sm:inline">Add {noun}</span></Button>}>
+    <AppShell title={title} allow={allow} actions={canEdit && <Button onClick={() => { setErrors({}); setEditing({}); }}><Plus className="h-4 w-4" /><span className="hidden sm:inline">Add {noun}</span></Button>}>
       <Panel>
         <div className="relative mb-4 max-w-sm">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -91,8 +95,10 @@ export function CrudPage({ title, collection, noun, fields }: { title: string; c
                     {cols.map((f) => <td key={f.key} className="max-w-xs truncate px-3 py-3">{display(f, r)}</td>)}
                     <td className="whitespace-nowrap px-3 py-2 text-right">
                       <Button size="icon" variant="ghost" aria-label="View" onClick={() => setViewing(r)}><Eye className="h-4 w-4" /></Button>
-                      <Button size="icon" variant="ghost" aria-label="Edit" onClick={() => { setErrors({}); setEditing({ ...r }); }}><Pencil className="h-4 w-4" /></Button>
-                      <Button size="icon" variant="ghost" aria-label="Delete" onClick={() => setDeleting(r)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                      {canEdit && <>
+                        <Button size="icon" variant="ghost" aria-label="Edit" onClick={() => { setErrors({}); setEditing({ ...r }); }}><Pencil className="h-4 w-4" /></Button>
+                        <Button size="icon" variant="ghost" aria-label="Delete" onClick={() => setDeleting(r)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                      </>}
                     </td>
                   </tr>
                 ))}
@@ -131,7 +137,7 @@ export function CrudPage({ title, collection, noun, fields }: { title: string; c
               </div>
             ))}
           </div>
-          <DialogFooter><Button variant="outline" onClick={() => setEditing(null)}>Cancel</Button><Button onClick={save}>Save</Button></DialogFooter>
+          <DialogFooter><Button variant="outline" onClick={() => setEditing(null)}>Cancel</Button><Button onClick={save} disabled={busy}>{busy ? "Saving…" : "Save"}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
 
@@ -154,7 +160,7 @@ export function CrudPage({ title, collection, noun, fields }: { title: string; c
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={() => { api.remove(collection, deleting!["id"]!); toast.success(`${noun} deleted`); setDeleting(null); }}>Delete</AlertDialogAction>
+            <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={async () => { try { await api.remove(collection, deleting!["id"]!); toast.success(`${noun} deleted`); } catch (e) { toast.error((e as Error).message); } setDeleting(null); }}>Delete</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
