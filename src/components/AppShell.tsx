@@ -17,7 +17,7 @@ const nav = [
 ] as const;
 const ROLE_LABEL: Record<Role, string> = { admin: "Administrator", faculty: "Faculty", student: "Student" };
 
-export function AppShell({ title, actions, children, allow = ALL }: { title: string; actions?: ReactNode; children: ReactNode; allow?: Role[] }) {
+export function AppShell({ title, actions, children, allow = ALL }: { title: string; actions?: ReactNode; children: ReactNode; allow?: Role[] | undefined }) {
   const user = useDB((d) => d.user);
   const loaded = useDB((d) => d.ready);
   const navigate = useNavigate();

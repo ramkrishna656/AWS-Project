@@ -22,7 +22,7 @@ export type Field = {
 
 const PAGE = 8;
 
-export function CrudPage({ title, collection, noun, fields, canEdit, allow }: { title: string; collection: Exclude<Collection, "attendance">; noun: string; fields: Field[]; canEdit: boolean; allow?: Role[] }) {
+export function CrudPage({ title, collection, noun, fields, canEdit, allow }: { title: string; collection: Exclude<Collection, "attendance">; noun: string; fields: Field[]; canEdit: boolean; allow?: Role[] | undefined }) {
   const rows = useDB((d) => d[collection]) as unknown as Record<string, string>[];
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 }>({ key: fields[0]!.key, dir: 1 });

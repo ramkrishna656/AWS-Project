@@ -99,12 +99,12 @@ export const api = {
     await loadTable(k);
   },
   async update<K extends Collection>(k: K, id: string, item: Partial<DB[K][number]>) {
-    const { error } = await supabase.from(k).update(toRow(item as Record<string, unknown>) as never).eq("id", id);
+    const { error } = await supabase.from(k).update(toRow(item as Record<string, unknown>) as never).eq("id" as never, id as never);
     fail(error);
     await loadTable(k);
   },
   async remove(k: Collection, id: string) {
-    const { error } = await supabase.from(k).delete().eq("id", id);
+    const { error } = await supabase.from(k).delete().eq("id" as never, id as never);
     fail(error);
     await loadTable(k);
   },
