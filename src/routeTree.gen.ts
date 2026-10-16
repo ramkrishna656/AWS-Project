@@ -11,8 +11,11 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AnnouncementsRouteImport } from './routes/announcements'
+import { Route as AttendanceRouteImport } from './routes/attendance'
 import { Route as CoursesRouteImport } from './routes/courses'
 import { Route as FacultyRouteImport } from './routes/faculty'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as StudentsRouteImport } from './routes/students'
 
 const IndexRoute = IndexRouteImport.update({
@@ -25,6 +28,11 @@ const AnnouncementsRoute = AnnouncementsRouteImport.update({
   path: '/announcements',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AttendanceRoute = AttendanceRouteImport.update({
+  id: '/attendance',
+  path: '/attendance',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CoursesRoute = CoursesRouteImport.update({
   id: '/courses',
   path: '/courses',
@@ -33,6 +41,16 @@ const CoursesRoute = CoursesRouteImport.update({
 const FacultyRoute = FacultyRouteImport.update({
   id: '/faculty',
   path: '/faculty',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProfileRoute = ProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StudentsRoute = StudentsRouteImport.update({
@@ -44,39 +62,75 @@ const StudentsRoute = StudentsRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/announcements': typeof AnnouncementsRoute
+  '/attendance': typeof AttendanceRoute
   '/courses': typeof CoursesRoute
   '/faculty': typeof FacultyRoute
+  '/login': typeof LoginRoute
+  '/profile': typeof ProfileRoute
   '/students': typeof StudentsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/announcements': typeof AnnouncementsRoute
+  '/attendance': typeof AttendanceRoute
   '/courses': typeof CoursesRoute
   '/faculty': typeof FacultyRoute
+  '/login': typeof LoginRoute
+  '/profile': typeof ProfileRoute
   '/students': typeof StudentsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/announcements': typeof AnnouncementsRoute
+  '/attendance': typeof AttendanceRoute
   '/courses': typeof CoursesRoute
   '/faculty': typeof FacultyRoute
+  '/login': typeof LoginRoute
+  '/profile': typeof ProfileRoute
   '/students': typeof StudentsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/announcements' | '/courses' | '/faculty' | '/students'
+  fullPaths:
+    | '/'
+    | '/announcements'
+    | '/attendance'
+    | '/courses'
+    | '/faculty'
+    | '/login'
+    | '/profile'
+    | '/students'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/announcements' | '/courses' | '/faculty' | '/students'
+  to:
+    | '/'
+    | '/announcements'
+    | '/attendance'
+    | '/courses'
+    | '/faculty'
+    | '/login'
+    | '/profile'
+    | '/students'
   id:
-    '__root__' | '/' | '/announcements' | '/courses' | '/faculty' | '/students'
+    | '__root__'
+    | '/'
+    | '/announcements'
+    | '/attendance'
+    | '/courses'
+    | '/faculty'
+    | '/login'
+    | '/profile'
+    | '/students'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AnnouncementsRoute: typeof AnnouncementsRoute
+  AttendanceRoute: typeof AttendanceRoute
   CoursesRoute: typeof CoursesRoute
   FacultyRoute: typeof FacultyRoute
+  LoginRoute: typeof LoginRoute
+  ProfileRoute: typeof ProfileRoute
   StudentsRoute: typeof StudentsRoute
 }
 
@@ -96,6 +150,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AnnouncementsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/attendance': {
+      id: '/attendance'
+      path: '/attendance'
+      fullPath: '/attendance'
+      preLoaderRoute: typeof AttendanceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/courses': {
       id: '/courses'
       path: '/courses'
@@ -108,6 +169,20 @@ declare module '@tanstack/react-router' {
       path: '/faculty'
       fullPath: '/faculty'
       preLoaderRoute: typeof FacultyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/profile': {
+      id: '/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof ProfileRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/students': {
@@ -123,8 +198,11 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AnnouncementsRoute: AnnouncementsRoute,
+  AttendanceRoute: AttendanceRoute,
   CoursesRoute: CoursesRoute,
   FacultyRoute: FacultyRoute,
+  LoginRoute: LoginRoute,
+  ProfileRoute: ProfileRoute,
   StudentsRoute: StudentsRoute,
 }
 export const routeTree = rootRouteImport
