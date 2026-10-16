@@ -5,6 +5,12 @@ import { AppShell, Panel } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { attendanceRate, useDB } from "@/lib/store";
 
+const QUICK = {
+  admin: [["/students", "Add student"], ["/attendance", "Mark attendance"], ["/announcements", "New announcement"], ["/accounts", "Create account"]],
+  faculty: [["/attendance", "Mark attendance"], ["/announcements", "New announcement"]],
+  student: [["/attendance", "My attendance"], ["/courses", "My courses"]],
+} as const;
+
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
@@ -23,13 +29,15 @@ function Dashboard() {
   const courses = useDB((d) => d.courses);
   const attendance = useDB((d) => d.attendance);
   const announcements = useDB((d) => d.announcements);
+  const role = useDB((d) => d.user?.role) ?? "student";
+  const isStudent = role === "student";
 
   const stats = [
     { label: "Students", value: students.length, icon: GraduationCap },
     { label: "Faculty", value: faculty.length, icon: Users },
     { label: "Courses", value: courses.length, icon: BookOpen },
     { label: "Attendance", value: `${attendanceRate(attendance)}%`, icon: CalendarCheck },
-  ];
+  ].filter((s) => !isStudent || s.label === "Courses" || s.label === "Attendance").map((s) => isStudent ? { ...s, label: `My ${s.label.toLowerCase()}` } : s);
   const byDate = Object.entries(
     attendance.reduce<Record<string, typeof attendance>>((m, a) => ((m[a.date] ??= []).push(a), m), {}),
   ).sort(([a], [b]) => a.localeCompare(b)).slice(-7).map(([date, l]) => ({ date: date.slice(5), rate: attendanceRate(l) }));
@@ -48,7 +56,7 @@ function Dashboard() {
       </div>
 
       <div className="mt-4 flex flex-wrap gap-2">
-        {([["/students", "Add student"], ["/attendance", "Mark attendance"], ["/announcements", "New announcement"], ["/courses", "Add course"]] as const).map(([to, l]) => (
+        {QUICK[role].map(([to, l]) => (
           <Button key={to} variant="outline" size="sm" asChild><Link to={to}><Plus className="h-4 w-4" />{l}</Link></Button>
         ))}
       </div>
@@ -57,9 +65,9 @@ function Dashboard() {
         <Panel title="Attendance trend (%)">
           <div className="h-64"><ResponsiveContainer><LineChart data={byDate}><CartesianGrid strokeDasharray="3 3" stroke="var(--border)" /><XAxis dataKey="date" fontSize={12} /><YAxis domain={[0, 100]} fontSize={12} /><Tooltip {...tip} /><Line type="monotone" dataKey="rate" stroke="var(--chart-1)" strokeWidth={2.5} /></LineChart></ResponsiveContainer></div>
         </Panel>
-        <Panel title="Enrollment by department">
+        {!isStudent && <Panel title="Enrollment by department">
           <div className="h-64"><ResponsiveContainer><BarChart data={enroll}><CartesianGrid strokeDasharray="3 3" stroke="var(--border)" /><XAxis dataKey="dept" fontSize={12} /><YAxis allowDecimals={false} fontSize={12} /><Tooltip {...tip} /><Bar dataKey="students" fill="var(--chart-2)" radius={[6, 6, 0, 0]} /></BarChart></ResponsiveContainer></div>
-        </Panel>
+        </Panel>}
         <Panel title="Recent announcements">
           <ul className="space-y-3">
             {announcements.slice(0, 4).map((a) => (
@@ -71,7 +79,7 @@ function Dashboard() {
             {!announcements.length && <p className="text-sm text-muted-foreground">No announcements yet.</p>}
           </ul>
         </Panel>
-        <Panel title="Recent registrations">
+        {!isStudent && <Panel title="Recent registrations">
           <ul className="divide-y">
             {[...students].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5).map((s) => (
               <li key={s.id} className="flex items-center justify-between py-2.5 text-sm">
@@ -80,7 +88,7 @@ function Dashboard() {
               </li>
             ))}
           </ul>
-        </Panel>
+        </Panel>}
       </div>
     </AppShell>
   );
