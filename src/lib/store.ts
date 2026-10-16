@@ -35,7 +35,7 @@ function seed(): DB {
   ].map(([n, d], i) => ({ id: uid(), name: n!, email: n!.split(" ")[1]!.toLowerCase() + "@campus.edu", employeeId: `EMP${100 + i}`, department: depts[i]!, designation: d! }));
   const courses: Course[] = [
     ["CS101", "Data Structures"], ["EC201", "Digital Circuits"], ["ME110", "Thermodynamics"], ["BA150", "Marketing Basics"], ["CS210", "Web Development"],
-  ].map(([c, n], i) => ({ id: uid(), code: c, name: n, department: depts[i % 4]!, credits: String(3 + (i % 2)), facultyId: faculty[i % 4].id }));
+  ].map(([c, n], i) => ({ id: uid(), code: c!, name: n!, department: depts[i % 4]!, credits: String(3 + (i % 2)), facultyId: faculty[i % 4]!.id }));
   const statuses: AttendanceStatus[] = ["Present", "Present", "Present", "Late", "Absent"];
   const attendance: Attendance[] = [];
   for (let d = 0; d < 6; d++)
