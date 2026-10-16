@@ -44,9 +44,9 @@ function Accounts() {
 
   async function submit() {
     if (!form) return;
-    if (!form.fullName.trim() || !/^\S+@\S+\.\S+$/.test(form.email)) return toast.error("Enter a name and valid email");
-    if (form.password.length < 8) return toast.error("Password must be at least 8 characters");
-    if (form.role !== "admin" && !form.recordId) return toast.error(`Pick the ${form.role} record this login belongs to`);
+    if (!form.fullName.trim() || !/^\S+@\S+\.\S+$/.test(form.email)) { toast.error("Enter a name and valid email"); return; }
+    if (form.password.length < 8) { toast.error("Password must be at least 8 characters"); return; }
+    if (form.role !== "admin" && !form.recordId) { toast.error(`Pick the ${form.role} record this login belongs to`); return; }
     setBusy(true);
     try {
       await create({ data: { ...form, recordId: form.role === "admin" ? undefined : form.recordId } });
