@@ -1,0 +1,43 @@
+{
+  "family": "smart-campus-announcement-service",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "512",
+  "memory": "1024",
+  "executionRoleArn": "arn:aws:iam::<AWS_ACCOUNT_ID>:role/ecsTaskExecutionRole-SmartCampus",
+  "taskRoleArn": "arn:aws:iam::<AWS_ACCOUNT_ID>:role/ecsTaskRole-SmartCampus",
+  "runtimePlatform": { "cpuArchitecture": "X86_64", "operatingSystemFamily": "LINUX" },
+  "containerDefinitions": [
+    {
+      "name": "smart-campus-announcement-service",
+      "image": "<AWS_ACCOUNT_ID>.dkr.ecr.<AWS_REGION>.amazonaws.com/smart-campus-announcement-service:<IMAGE_TAG>",
+      "essential": true,
+      "portMappings": [{ "containerPort": 5006, "hostPort": 5006, "protocol": "tcp", "name": "announcement-5006-tcp", "appProtocol": "http" }],
+      "environment": [
+        { "name": "PORT", "value": "5006" },
+        { "name": "ANNOUNCEMENT_PORT", "value": "5006" },
+        { "name": "NODE_ENV", "value": "production" }
+      ],
+      "secrets": [
+        { "name": "JWT_SECRET", "valueFrom": "arn:aws:secretsmanager:<AWS_REGION>:<AWS_ACCOUNT_ID>:secret:smart-campus/production:JWT_SECRET::" },
+        { "name": "INTERNAL_SERVICE_SECRET", "valueFrom": "arn:aws:secretsmanager:<AWS_REGION>:<AWS_ACCOUNT_ID>:secret:smart-campus/production:INTERNAL_SERVICE_SECRET::" },
+        { "name": "MONGODB_URI", "valueFrom": "arn:aws:secretsmanager:<AWS_REGION>:<AWS_ACCOUNT_ID>:secret:smart-campus/production:ANNOUNCEMENT_MONGODB_URI::" }
+      ],
+      "healthCheck": {
+        "command": ["CMD-SHELL", "wget -qO- http://localhost:5006/readyz || exit 1"],
+        "interval": 30,
+        "timeout": 5,
+        "retries": 3,
+        "startPeriod": 15
+      },
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/smart-campus-announcement-service",
+          "awslogs-region": "<AWS_REGION>",
+          "awslogs-stream-prefix": "announcement"
+        }
+      }
+    }
+  ]
+}

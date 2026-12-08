@@ -10,18 +10,47 @@ export type Attendance = { id: string; studentId: string; courseId: string; date
 export type Announcement = { id: string; title: string; content: string; category: string; date: string; author: string };
 export type User = { id: string; name: string; email: string; role: Role | null; phone: string };
 
+export type DashboardStats = {
+  summary: {
+    totalStudents: number;
+    totalFaculty: number;
+    totalCourses: number;
+    totalEnrollments?: number;
+    attendanceRate: number;
+  };
+  attendanceTrend: { date: string; fullDate?: string; rate: number; total?: number }[];
+  enrollmentByDepartment: { dept: string; students: number }[];
+  recentAnnouncements: Announcement[];
+  recentRegistrations: { id: string; name: string; department: string; createdAt: string }[];
+  serviceStatus?: Record<string, string>;
+};
+
 export type DB = {
   ready: boolean;
+  loading: boolean;
   user: User | null;
   students: Student[];
   faculty: Faculty[];
   courses: Course[];
   attendance: Attendance[];
   announcements: Announcement[];
+  dashboardStats: DashboardStats | null;
+  serviceErrors: Record<string, string>;
 };
 export type Collection = "students" | "faculty" | "courses" | "attendance" | "announcements";
 
-const empty: DB = { ready: false, user: null, students: [], faculty: [], courses: [], attendance: [], announcements: [] };
+const empty: DB = {
+  ready: false,
+  loading: false,
+  user: null,
+  students: [],
+  faculty: [],
+  courses: [],
+  attendance: [],
+  announcements: [],
+  dashboardStats: null,
+  serviceErrors: {},
+};
 let db: DB = empty;
 const listeners = new Set<() => void>();
 const set = (patch: Partial<DB>) => { db = { ...db, ...patch }; listeners.forEach((l) => l()); };
@@ -50,19 +79,37 @@ async function loadTable(k: Collection) {
       const res = await apiService.announcements.getAll({ limit: 100 });
       list = res.data ?? [];
     }
-    set({ [k]: list } as Partial<DB>);
+    const nextErrors = { ...db.serviceErrors };
+    delete nextErrors[k];
+    set({ [k]: list, serviceErrors: nextErrors } as Partial<DB>);
   } catch (err) {
-    console.warn(`Failed to load ${k}:`, err);
+    const message = (err as Error).message || `Failed to load ${k}`;
+    console.warn(`Failed to load ${k}:`, message);
+    set({ serviceErrors: { ...db.serviceErrors, [k]: message } });
+  }
+}
+
+export async function loadDashboardStats() {
+  try {
+    const res = await apiService.dashboard.getStats();
+    const nextErrors = { ...db.serviceErrors };
+    delete nextErrors["dashboard"];
+    set({ dashboardStats: res.data ?? null, serviceErrors: nextErrors });
+  } catch (err) {
+    const message = (err as Error).message || "Dashboard service unavailable";
+    console.warn("Failed to load dashboard stats:", message);
+    set({ serviceErrors: { ...db.serviceErrors, dashboard: message } });
   }
 }
 
 export async function refresh() {
   const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
   if (!token) {
-    set({ ...empty, ready: true });
+    set({ ...empty, ready: true, loading: false });
     return;
   }
 
+  set({ loading: true });
   try {
     const userProfile = await apiService.auth.getMe();
     set({
@@ -80,17 +127,17 @@ export async function refresh() {
         ? ["courses", "attendance", "announcements"]
         : ["students", "faculty", "courses", "attendance", "announcements"];
 
-    await Promise.all(tablesToLoad.map(loadTable));
+    await Promise.all([...tablesToLoad.map(loadTable), loadDashboardStats()]);
   } catch (err) {
     console.warn("Failed to refresh session:", err);
     if (typeof window !== "undefined") {
       localStorage.removeItem("token");
       localStorage.removeItem("user");
     }
-    set({ ...empty, ready: true });
+    set({ ...empty, ready: true, loading: false });
     return;
   }
-  set({ ready: true });
+  set({ ready: true, loading: false });
 }
 
 let started = false;
@@ -113,7 +160,7 @@ export const api = {
     set({ ...empty, ready: true });
   },
   async updateProfile(u: User) {
-    await apiService.users.updateProfile({ name: u.name, phone: u.phone });
+    await apiService.accounts.updateProfile({ name: u.name, phone: u.phone });
     await refresh();
   },
   async create<K extends Collection>(k: K, item: Omit<DB[K][number], "id">) {
@@ -129,7 +176,7 @@ export const api = {
     } else if (k === "announcements") {
       await apiService.announcements.create(item);
     }
-    await loadTable(k);
+    await Promise.all([loadTable(k), loadDashboardStats()]);
   },
   async update<K extends Collection>(k: K, id: string, item: Partial<DB[K][number]>) {
     if (k === "attendance") {
@@ -143,7 +190,7 @@ export const api = {
     } else if (k === "announcements") {
       await apiService.announcements.update(id, item);
     }
-    await loadTable(k);
+    await Promise.all([loadTable(k), loadDashboardStats()]);
   },
   async remove(k: Collection, id: string) {
     if (k === "attendance") {
@@ -157,7 +204,7 @@ export const api = {
     } else if (k === "announcements") {
       await apiService.announcements.remove(id);
     }
-    await loadTable(k);
+    await Promise.all([loadTable(k), loadDashboardStats()]);
   },
 };
 

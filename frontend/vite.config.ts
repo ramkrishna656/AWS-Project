@@ -1,12 +1,13 @@
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import viteTsConfigPaths from "vite-tsconfig-paths";
 
-export default defineConfig(async ({ command }) => {
+export default defineConfig(async ({ command, mode }) => {
+  const env = loadEnv(mode, process.cwd(), "VITE_");
   const nitroPlugins = command === "build"
-    ? [(await import("nitro/vite")).nitro({ defaultPreset: process.env.NITRO_PRESET || "node-server" })]
+    ? [(await import("nitro/vite")).nitro({ defaultPreset: process.env["NITRO_PRESET"] || "node-server" })]
     : [];
 
   return {
@@ -27,7 +28,7 @@ export default defineConfig(async ({ command }) => {
       port: 5173,
       proxy: {
         "/api": {
-          target: process.env.VITE_BACKEND_URL || "http://localhost:5001",
+          target: env["VITE_BACKEND_URL"] || "http://localhost:5000",
           changeOrigin: true,
         },
       },

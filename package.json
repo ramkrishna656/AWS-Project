@@ -1,0 +1,36 @@
+{
+  "name": "smart-campus-microservices",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Smart Campus Management System - Microservices Architecture",
+  "license": "ISC",
+  "scripts": {
+    "test:gateway": "cd api-gateway && npm test",
+    "test:services": "npm run test:auth && npm run test:student && npm run test:faculty && npm run test:course && npm run test:attendance && npm run test:announcement && npm run test:dashboard && npm run test:gateway",
+    "test:e2e": "jest --runInBand --detectOpenHandles --forceExit tests/integration/e2e.test.js",
+    "test:migrations": "jest --runInBand --detectOpenHandles --forceExit tests/migrations.test.js",
+    "test:security": "jest --runInBand --detectOpenHandles --forceExit tests/security-config.test.js",
+    "test:auth": "cd services/auth-service && npm test",
+    "test:student": "cd services/student-service && npm test",
+    "test:faculty": "cd services/faculty-service && npm test",
+    "test:course": "cd services/course-service && npm test",
+    "test:attendance": "cd services/attendance-service && npm test",
+    "test:announcement": "cd services/announcement-service && npm test",
+    "test:dashboard": "cd services/dashboard-service && npm test",
+    "test:frontend": "cd frontend && npm test",
+    "seed": "node scripts/seed-microservices.js"
+  },
+  "config": {
+    "mongodbMemoryServer": {
+      "version": "8.2.6"
+    }
+  },
+  "devDependencies": {
+    "jest": "29.7.0",
+    "mongodb-memory-server": "10.1.2"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "testTimeout": 60000
+  }
+}

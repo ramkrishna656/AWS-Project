@@ -1,0 +1,46 @@
+{
+  "family": "smart-campus-student-service",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "512",
+  "memory": "1024",
+  "executionRoleArn": "arn:aws:iam::<AWS_ACCOUNT_ID>:role/ecsTaskExecutionRole-SmartCampus",
+  "taskRoleArn": "arn:aws:iam::<AWS_ACCOUNT_ID>:role/ecsTaskRole-SmartCampus",
+  "runtimePlatform": { "cpuArchitecture": "X86_64", "operatingSystemFamily": "LINUX" },
+  "containerDefinitions": [
+    {
+      "name": "smart-campus-student-service",
+      "image": "<AWS_ACCOUNT_ID>.dkr.ecr.<AWS_REGION>.amazonaws.com/smart-campus-student-service:<IMAGE_TAG>",
+      "essential": true,
+      "portMappings": [{ "containerPort": 5002, "hostPort": 5002, "protocol": "tcp", "name": "student-5002-tcp", "appProtocol": "http" }],
+      "environment": [
+        { "name": "PORT", "value": "5002" },
+        { "name": "STUDENT_PORT", "value": "5002" },
+        { "name": "NODE_ENV", "value": "production" },
+        { "name": "AUTH_SERVICE_URL", "value": "http://auth-service.smart-campus.local:5001" },
+        { "name": "COURSE_SERVICE_URL", "value": "http://course-service.smart-campus.local:5004" },
+        { "name": "ATTENDANCE_SERVICE_URL", "value": "http://attendance-service.smart-campus.local:5005" }
+      ],
+      "secrets": [
+        { "name": "JWT_SECRET", "valueFrom": "arn:aws:secretsmanager:<AWS_REGION>:<AWS_ACCOUNT_ID>:secret:smart-campus/production:JWT_SECRET::" },
+        { "name": "INTERNAL_SERVICE_SECRET", "valueFrom": "arn:aws:secretsmanager:<AWS_REGION>:<AWS_ACCOUNT_ID>:secret:smart-campus/production:INTERNAL_SERVICE_SECRET::" },
+        { "name": "MONGODB_URI", "valueFrom": "arn:aws:secretsmanager:<AWS_REGION>:<AWS_ACCOUNT_ID>:secret:smart-campus/production:STUDENT_MONGODB_URI::" }
+      ],
+      "healthCheck": {
+        "command": ["CMD-SHELL", "wget -qO- http://localhost:5002/readyz || exit 1"],
+        "interval": 30,
+        "timeout": 5,
+        "retries": 3,
+        "startPeriod": 15
+      },
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/smart-campus-student-service",
+          "awslogs-region": "<AWS_REGION>",
+          "awslogs-stream-prefix": "student"
+        }
+      }
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { GraduationCap, Users, BookOpen, CalendarCheck, Plus } from "lucide-react";
+import { GraduationCap, Users, BookOpen, CalendarCheck, Plus, AlertTriangle } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AppShell, Panel } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
@@ -29,23 +29,57 @@ function Dashboard() {
   const courses = useDB((d) => d.courses);
   const attendance = useDB((d) => d.attendance);
   const announcements = useDB((d) => d.announcements);
+  const dashboardStats = useDB((d) => d.dashboardStats);
+  const serviceErrors = useDB((d) => d.serviceErrors);
   const role = useDB((d) => d.user?.role) ?? "student";
   const isStudent = role === "student";
 
+  const totalStudents = dashboardStats?.summary?.totalStudents ?? students.length;
+  const totalFaculty = dashboardStats?.summary?.totalFaculty ?? faculty.length;
+  const totalCourses = dashboardStats?.summary?.totalCourses ?? courses.length;
+  const overallRate = dashboardStats?.summary?.attendanceRate ?? attendanceRate(attendance);
+
   const stats = [
-    { label: "Students", value: students.length, icon: GraduationCap },
-    { label: "Faculty", value: faculty.length, icon: Users },
-    { label: "Courses", value: courses.length, icon: BookOpen },
-    { label: "Attendance", value: `${attendanceRate(attendance)}%`, icon: CalendarCheck },
+    { label: "Students", value: totalStudents, icon: GraduationCap },
+    { label: "Faculty", value: totalFaculty, icon: Users },
+    { label: "Courses", value: totalCourses, icon: BookOpen },
+    { label: "Attendance", value: `${overallRate}%`, icon: CalendarCheck },
   ].filter((s) => !isStudent || s.label === "Courses" || s.label === "Attendance").map((s) => isStudent ? { ...s, label: `My ${s.label.toLowerCase()}` } : s);
-  const byDate = Object.entries(
+
+  const fallbackByDate = Object.entries(
     attendance.reduce<Record<string, typeof attendance>>((m, a) => ((m[a.date] ??= []).push(a), m), {}),
   ).sort(([a], [b]) => a.localeCompare(b)).slice(-7).map(([date, l]) => ({ date: date.slice(5), rate: attendanceRate(l) }));
-  const enroll = ["Computer Science", "Electronics", "Mechanical", "Business"].map((d) => ({ dept: d.split(" ")[0], students: students.filter((s) => s.department === d).length }));
+
+  const byDate = dashboardStats?.attendanceTrend?.length ? dashboardStats.attendanceTrend : fallbackByDate;
+
+  const fallbackEnroll = ["Computer Science", "Electronics", "Mechanical", "Business"].map((d) => ({ dept: d.split(" ")[0], students: students.filter((s) => s.department === d).length }));
+  const enroll = dashboardStats?.enrollmentByDepartment?.length
+    ? dashboardStats.enrollmentByDepartment.map((d) => ({ dept: String(d.dept || "").split(" ")[0], students: d.students }))
+    : fallbackEnroll;
+
+  const recentAnnouncements = dashboardStats?.recentAnnouncements?.length ? dashboardStats.recentAnnouncements : announcements.slice(0, 4);
+  const recentRegistrations = dashboardStats?.recentRegistrations?.length
+    ? dashboardStats.recentRegistrations
+    : [...students].sort((a, b) => String(b.createdAt ?? "").localeCompare(String(a.createdAt ?? ""))).slice(0, 5);
+
+  const degradedServices = Object.entries(dashboardStats?.serviceStatus ?? {})
+    .filter(([, st]) => st !== "ok")
+    .map(([name]) => name);
+  const errorEntries = Object.entries(serviceErrors);
+
   const tip = { contentStyle: { borderRadius: 8, border: "1px solid var(--border)", background: "var(--card)" } };
 
   return (
     <AppShell title="Dashboard">
+      {(errorEntries.length > 0 || degradedServices.length > 0) && (
+        <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-foreground">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <div>
+            Some microservices are currently degraded ({[...errorEntries.map(([k]) => k), ...degradedServices].join(", ")}). Showing cached or partial data.
+          </div>
+        </div>
+      )}
+
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {stats.map(({ label, value, icon: Icon }) => (
           <div key={label} className="flex items-center gap-4 rounded-xl border bg-card p-5 shadow-card">
@@ -70,18 +104,18 @@ function Dashboard() {
         </Panel>}
         <Panel title="Recent announcements">
           <ul className="space-y-3">
-            {announcements.slice(0, 4).map((a) => (
+            {recentAnnouncements.slice(0, 4).map((a) => (
               <li key={a.id} className="rounded-lg bg-muted p-3">
                 <div className="flex justify-between gap-2"><p className="font-medium">{a.title}</p><span className="shrink-0 text-xs text-muted-foreground">{a.date}</span></div>
                 <p className="mt-1 line-clamp-1 text-sm text-muted-foreground">{a.content}</p>
               </li>
             ))}
-            {!announcements.length && <p className="text-sm text-muted-foreground">No announcements yet.</p>}
+            {!recentAnnouncements.length && <p className="text-sm text-muted-foreground">No announcements yet.</p>}
           </ul>
         </Panel>
         {!isStudent && <Panel title="Recent registrations">
           <ul className="divide-y">
-            {[...students].sort((a, b) => String(b.createdAt ?? "").localeCompare(String(a.createdAt ?? ""))).slice(0, 5).map((s) => (
+            {recentRegistrations.map((s) => (
               <li key={s.id} className="flex items-center justify-between py-2.5 text-sm">
                 <div><p className="font-medium">{s.name}</p><p className="text-muted-foreground">{s.department}</p></div>
                 <span className="text-muted-foreground">{s.createdAt}</span>

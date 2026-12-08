@@ -15,6 +15,7 @@ export const Route = createFileRoute("/profile")({
 function ProfileForm() {
   const user = useDB((d) => d.user);
   const [form, setForm] = useState<User | null>(user);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (user) {
@@ -27,7 +28,6 @@ function ProfileForm() {
   }
 
   const fields: [keyof User, string][] = [["name", "Full name"], ["email", "Email"], ["phone", "Phone"], ["role", "Role"]];
-  const [saving, setSaving] = useState(false);
   return (
     <div className="grid max-w-3xl gap-4">
       <Panel title="Profile">

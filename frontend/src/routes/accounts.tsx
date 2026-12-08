@@ -48,7 +48,15 @@ function Accounts() {
     if (form.role !== "admin" && !form.recordId) { toast.error(`Pick the ${form.role} record this login belongs to`); return; }
     setBusy(true);
     try {
-      await createAccount({ data: { ...form, recordId: form.role === "admin" ? undefined : form.recordId } });
+      await createAccount({
+        data: {
+          fullName: form.fullName,
+          email: form.email,
+          password: form.password,
+          role: form.role,
+          ...(form.role === "admin" ? {} : { recordId: form.recordId }),
+        },
+      });
       toast.success("Account created — share the email and password with the user");
       setForm(null);
       await Promise.all([load(), refresh()]);

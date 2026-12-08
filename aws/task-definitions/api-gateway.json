@@ -1,0 +1,49 @@
+{
+  "family": "smart-campus-api-gateway",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "512",
+  "memory": "1024",
+  "executionRoleArn": "arn:aws:iam::<AWS_ACCOUNT_ID>:role/ecsTaskExecutionRole-SmartCampus",
+  "taskRoleArn": "arn:aws:iam::<AWS_ACCOUNT_ID>:role/ecsTaskRole-SmartCampus",
+  "runtimePlatform": { "cpuArchitecture": "X86_64", "operatingSystemFamily": "LINUX" },
+  "containerDefinitions": [
+    {
+      "name": "smart-campus-api-gateway",
+      "image": "<AWS_ACCOUNT_ID>.dkr.ecr.<AWS_REGION>.amazonaws.com/smart-campus-api-gateway:<IMAGE_TAG>",
+      "essential": true,
+      "portMappings": [{ "containerPort": 5000, "hostPort": 5000, "protocol": "tcp", "name": "gateway-5000-tcp", "appProtocol": "http" }],
+      "environment": [
+        { "name": "PORT", "value": "5000" },
+        { "name": "GATEWAY_PORT", "value": "5000" },
+        { "name": "NODE_ENV", "value": "production" },
+        { "name": "FRONTEND_URL", "value": "http://<ALB_DNS_NAME>" },
+        { "name": "AUTH_SERVICE_URL", "value": "http://auth-service.smart-campus.local:5001" },
+        { "name": "STUDENT_SERVICE_URL", "value": "http://student-service.smart-campus.local:5002" },
+        { "name": "FACULTY_SERVICE_URL", "value": "http://faculty-service.smart-campus.local:5003" },
+        { "name": "COURSE_SERVICE_URL", "value": "http://course-service.smart-campus.local:5004" },
+        { "name": "ATTENDANCE_SERVICE_URL", "value": "http://attendance-service.smart-campus.local:5005" },
+        { "name": "ANNOUNCEMENT_SERVICE_URL", "value": "http://announcement-service.smart-campus.local:5006" },
+        { "name": "DASHBOARD_SERVICE_URL", "value": "http://dashboard-service.smart-campus.local:5007" }
+      ],
+      "secrets": [
+        { "name": "JWT_SECRET", "valueFrom": "arn:aws:secretsmanager:<AWS_REGION>:<AWS_ACCOUNT_ID>:secret:smart-campus/production:JWT_SECRET::" }
+      ],
+      "healthCheck": {
+        "command": ["CMD-SHELL", "wget -qO- http://localhost:5000/readyz || exit 1"],
+        "interval": 30,
+        "timeout": 5,
+        "retries": 3,
+        "startPeriod": 15
+      },
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/smart-campus-api-gateway",
+          "awslogs-region": "<AWS_REGION>",
+          "awslogs-stream-prefix": "gateway"
+        }
+      }
+    }
+  ]
+}

@@ -22,7 +22,7 @@ apiClient.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// Response Interceptor: Handle 401s and standardize errors
+// Response Interceptor: Handle 401s, gateway/service unavailability, and standardize errors
 apiClient.interceptors.response.use(
   (response) => response.data,
   (error) => {
@@ -33,19 +33,36 @@ apiClient.interceptors.response.use(
           localStorage.removeItem('user');
         }
       }
-      const message = error.response.data?.message || error.message || 'API Request failed';
+      const message =
+        error.response.data?.message ||
+        (error.response.status === 502 || error.response.status === 503
+          ? 'Requested microservice is temporarily unavailable.'
+          : error.response.status === 504
+            ? 'Microservice request timed out. Please try again.'
+            : error.message) ||
+        'API Request failed';
       const customError = new Error(message);
       customError.status = error.response.status;
       customError.data = error.response.data;
       return Promise.reject(customError);
     }
-    return Promise.reject(error);
+    const netError = new Error('Unable to reach the API Gateway. Please check your connection.');
+    netError.status = 503;
+    return Promise.reject(netError);
   }
 );
 
-// API Service Methods
+const accountsApi = {
+  getAll: () => apiClient.get('/accounts'),
+  create: (data) => apiClient.post('/accounts', data),
+  remove: (id) => apiClient.delete(`/accounts/${id}`),
+  getProfile: () => apiClient.get('/accounts/profile'),
+  updateProfile: (data) => apiClient.put('/accounts/profile', data),
+};
+
+// API Service Methods (Routed through API Gateway)
 export const apiService = {
-  // Authentication
+  // Authentication Service (/api/auth/*)
   auth: {
     async login(email, password) {
       const res = await apiClient.post('/auth/login', { email, password });
@@ -83,7 +100,7 @@ export const apiService = {
     },
   },
 
-  // Students
+  // Student Service (/api/students/*)
   students: {
     getAll: (params) => apiClient.get('/students', { params }),
     getById: (id) => apiClient.get(`/students/${id}`),
@@ -92,52 +109,60 @@ export const apiService = {
     remove: (id) => apiClient.delete(`/students/${id}`),
   },
 
-  // Faculty
+  // Faculty Service (/api/faculty/*)
   faculty: {
     getAll: (params) => apiClient.get('/faculty', { params }),
     getById: (id) => apiClient.get(`/faculty/${id}`),
+    getAssignments: (id) => apiClient.get(`/faculty/${id}/assignments`),
     create: (data) => apiClient.post('/faculty', data),
     update: (id, data) => apiClient.put(`/faculty/${id}`, data),
     remove: (id) => apiClient.delete(`/faculty/${id}`),
   },
 
-  // Courses
+  // Course Service (/api/courses/*)
   courses: {
     getAll: (params) => apiClient.get('/courses', { params }),
     getById: (id) => apiClient.get(`/courses/${id}`),
     create: (data) => apiClient.post('/courses', data),
     update: (id, data) => apiClient.put(`/courses/${id}`, data),
+    assignFaculty: (id, facultyId) => apiClient.put(`/courses/${id}/assign-faculty`, { facultyId }),
+    enrollStudent: (id, studentId) => apiClient.post(`/courses/${id}/enroll`, { studentId }),
     remove: (id) => apiClient.delete(`/courses/${id}`),
   },
 
-  // Attendance
+  // Attendance Service (/api/attendance/*)
   attendance: {
     getAll: (params) => apiClient.get('/attendance', { params }),
+    getPercentage: (params) => apiClient.get('/attendance/percentage', { params }),
+    getReports: (params) => apiClient.get('/attendance/reports', { params }),
     mark: (data) => apiClient.post('/attendance', data),
     update: (id, data) => apiClient.put(`/attendance/${id}`, data),
     remove: (id) => apiClient.delete(`/attendance/${id}`),
   },
 
-  // Announcements
+  // Announcement Service (/api/announcements/*)
   announcements: {
     getAll: (params) => apiClient.get('/announcements', { params }),
     getById: (id) => apiClient.get(`/announcements/${id}`),
     create: (data) => apiClient.post('/announcements', data),
     update: (id, data) => apiClient.put(`/announcements/${id}`, data),
+    updateVisibility: (id, data) => apiClient.patch(`/announcements/${id}/visibility`, data),
     remove: (id) => apiClient.delete(`/announcements/${id}`),
   },
 
-  // Dashboard Stats
+  // Dashboard Service (/api/dashboard/*)
   dashboard: {
-    getStats: () => apiClient.get('/dashboard/stats'),
+    getStats: (params) => apiClient.get('/dashboard/stats', { params }),
   },
 
-  // User Accounts & Profile
-  users: {
-    getAll: () => apiClient.get('/users'),
-    create: (data) => apiClient.post('/users', data),
-    remove: (id) => apiClient.delete(`/users/${id}`),
-    updateProfile: (data) => apiClient.put('/users/profile', data),
+  // Accounts & Profile (/api/accounts/*; users alias preserved for compatibility)
+  accounts: accountsApi,
+  users: accountsApi,
+
+  // Gateway Health
+  gateway: {
+    getHealth: () => apiClient.get('/health'),
+    getServicesHealth: () => apiClient.get('/health/services'),
   },
 };
 

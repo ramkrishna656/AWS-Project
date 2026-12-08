@@ -1,0 +1,39 @@
+{
+  "family": "smart-campus-frontend-service",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "512",
+  "memory": "1024",
+  "executionRoleArn": "arn:aws:iam::<AWS_ACCOUNT_ID>:role/ecsTaskExecutionRole-SmartCampus",
+  "taskRoleArn": "arn:aws:iam::<AWS_ACCOUNT_ID>:role/ecsTaskRole-SmartCampus",
+  "runtimePlatform": { "cpuArchitecture": "X86_64", "operatingSystemFamily": "LINUX" },
+  "containerDefinitions": [
+    {
+      "name": "smart-campus-frontend-service",
+      "image": "<AWS_ACCOUNT_ID>.dkr.ecr.<AWS_REGION>.amazonaws.com/smart-campus-frontend:<IMAGE_TAG>",
+      "essential": true,
+      "portMappings": [{ "containerPort": 5173, "hostPort": 5173, "protocol": "tcp", "name": "frontend-5173-tcp", "appProtocol": "http" }],
+      "environment": [
+        { "name": "PORT", "value": "5173" },
+        { "name": "HOST", "value": "0.0.0.0" },
+        { "name": "NODE_ENV", "value": "production" },
+        { "name": "VITE_API_URL", "value": "/api" }
+      ],
+      "healthCheck": {
+        "command": ["CMD-SHELL", "wget -qO- http://localhost:5173/ || exit 1"],
+        "interval": 30,
+        "timeout": 5,
+        "retries": 3,
+        "startPeriod": 15
+      },
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/smart-campus-frontend-service",
+          "awslogs-region": "<AWS_REGION>",
+          "awslogs-stream-prefix": "frontend"
+        }
+      }
+    }
+  ]
+}

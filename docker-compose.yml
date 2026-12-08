@@ -1,73 +1,299 @@
 services:
-  # 1. MongoDB Service (Internal only, not exposed publicly)
-  mongodb:
-    image: mongo:7.0-jammy
-    container_name: smart_campus_mongodb
-    restart: unless-stopped
-    environment:
-      MONGO_INITDB_DATABASE: smart_campus
-    volumes:
-      - mongodb_data:/data/db
-    networks:
-      - campus_net
-    healthcheck:
-      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 10s
-
-  # 2. Backend Service (Express.js)
-  backend:
+  # ----------------------------------------------------------------------------
+  # 1. Authentication & Accounts Microservice (DB: smart_campus_auth)
+  # ----------------------------------------------------------------------------
+  auth-service:
     build:
-      context: ./backend
+      context: ./services/auth-service
       dockerfile: Dockerfile
-    container_name: smart_campus_backend
+    container_name: smart_campus_auth_service
     restart: unless-stopped
-    ports:
-      - "5001:5000"
     environment:
-      PORT: 5000
-      NODE_ENV: production
-      MONGODB_URI: mongodb://mongodb:27017/smart_campus
-      JWT_SECRET: production_campus_secret_key_change_me_before_deploying
-      JWT_EXPIRES_IN: 1d
-      FRONTEND_URL: http://localhost:5173
-    depends_on:
-      mongodb:
-        condition: service_healthy
+      PORT: 5001
+      AUTH_PORT: 5001
+      NODE_ENV: ${NODE_ENV:-production}
+      MONGODB_URI: ${AUTH_MONGODB_URI:?AUTH_MONGODB_URI is required}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-1d}
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:?INTERNAL_SERVICE_SECRET is required}
+      STUDENT_SERVICE_URL: http://student-service:5002
+      FACULTY_SERVICE_URL: http://faculty-service:5003
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+      SERVICE_TIMEOUT_MS: ${SERVICE_TIMEOUT_MS:-4000}
     networks:
       - campus_net
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:5000/api/health"]
+      test: [ "CMD", "wget", "-qO-", "http://localhost:5001/readyz" ]
       interval: 15s
       timeout: 5s
       retries: 3
       start_period: 10s
 
-  # 3. Frontend Service (React + Vite)
+  # ----------------------------------------------------------------------------
+  # 2. Student Microservice (DB: smart_campus_students)
+  # ----------------------------------------------------------------------------
+  student-service:
+    build:
+      context: ./services/student-service
+      dockerfile: Dockerfile
+    container_name: smart_campus_student_service
+    restart: unless-stopped
+    environment:
+      PORT: 5002
+      STUDENT_PORT: 5002
+      NODE_ENV: ${NODE_ENV:-production}
+      MONGODB_URI: ${STUDENT_MONGODB_URI:?STUDENT_MONGODB_URI is required}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:?INTERNAL_SERVICE_SECRET is required}
+      AUTH_SERVICE_URL: http://auth-service:5001
+      COURSE_SERVICE_URL: http://course-service:5004
+      ATTENDANCE_SERVICE_URL: http://attendance-service:5005
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+      SERVICE_TIMEOUT_MS: ${SERVICE_TIMEOUT_MS:-4000}
+    networks:
+      - campus_net
+    healthcheck:
+      test: [ "CMD", "wget", "-qO-", "http://localhost:5002/readyz" ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # ----------------------------------------------------------------------------
+  # 3. Faculty Microservice (DB: smart_campus_faculty)
+  # ----------------------------------------------------------------------------
+  faculty-service:
+    build:
+      context: ./services/faculty-service
+      dockerfile: Dockerfile
+    container_name: smart_campus_faculty_service
+    restart: unless-stopped
+    environment:
+      PORT: 5003
+      FACULTY_PORT: 5003
+      NODE_ENV: ${NODE_ENV:-production}
+      MONGODB_URI: ${FACULTY_MONGODB_URI:?FACULTY_MONGODB_URI is required}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:?INTERNAL_SERVICE_SECRET is required}
+      AUTH_SERVICE_URL: http://auth-service:5001
+      COURSE_SERVICE_URL: http://course-service:5004
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+      SERVICE_TIMEOUT_MS: ${SERVICE_TIMEOUT_MS:-4000}
+    networks:
+      - campus_net
+    healthcheck:
+      test: [ "CMD", "wget", "-qO-", "http://localhost:5003/readyz" ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # ----------------------------------------------------------------------------
+  # 4. Course Microservice (DB: smart_campus_courses)
+  # ----------------------------------------------------------------------------
+  course-service:
+    build:
+      context: ./services/course-service
+      dockerfile: Dockerfile
+    container_name: smart_campus_course_service
+    restart: unless-stopped
+    environment:
+      PORT: 5004
+      COURSE_PORT: 5004
+      NODE_ENV: ${NODE_ENV:-production}
+      MONGODB_URI: ${COURSE_MONGODB_URI:?COURSE_MONGODB_URI is required}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:?INTERNAL_SERVICE_SECRET is required}
+      FACULTY_SERVICE_URL: http://faculty-service:5003
+      STUDENT_SERVICE_URL: http://student-service:5002
+      ATTENDANCE_SERVICE_URL: http://attendance-service:5005
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+      SERVICE_TIMEOUT_MS: ${SERVICE_TIMEOUT_MS:-4000}
+    networks:
+      - campus_net
+    healthcheck:
+      test: [ "CMD", "wget", "-qO-", "http://localhost:5004/readyz" ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # ----------------------------------------------------------------------------
+  # 5. Attendance Microservice (DB: smart_campus_attendance)
+  # ----------------------------------------------------------------------------
+  attendance-service:
+    build:
+      context: ./services/attendance-service
+      dockerfile: Dockerfile
+    container_name: smart_campus_attendance_service
+    restart: unless-stopped
+    environment:
+      PORT: 5005
+      ATTENDANCE_PORT: 5005
+      NODE_ENV: ${NODE_ENV:-production}
+      MONGODB_URI: ${ATTENDANCE_MONGODB_URI:?ATTENDANCE_MONGODB_URI is required}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:?INTERNAL_SERVICE_SECRET is required}
+      STUDENT_SERVICE_URL: http://student-service:5002
+      COURSE_SERVICE_URL: http://course-service:5004
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+      SERVICE_TIMEOUT_MS: ${SERVICE_TIMEOUT_MS:-4000}
+    networks:
+      - campus_net
+    healthcheck:
+      test: [ "CMD", "wget", "-qO-", "http://localhost:5005/readyz" ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # ----------------------------------------------------------------------------
+  # 6. Announcement Microservice (DB: smart_campus_announcements)
+  # ----------------------------------------------------------------------------
+  announcement-service:
+    build:
+      context: ./services/announcement-service
+      dockerfile: Dockerfile
+    container_name: smart_campus_announcement_service
+    restart: unless-stopped
+    environment:
+      PORT: 5006
+      ANNOUNCEMENT_PORT: 5006
+      NODE_ENV: ${NODE_ENV:-production}
+      MONGODB_URI: ${ANNOUNCEMENT_MONGODB_URI:?ANNOUNCEMENT_MONGODB_URI is required}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:?INTERNAL_SERVICE_SECRET is required}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+    networks:
+      - campus_net
+    healthcheck:
+      test: [ "CMD", "wget", "-qO-", "http://localhost:5006/readyz" ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # ----------------------------------------------------------------------------
+  # 7. Dashboard Aggregation Microservice (DB: smart_campus_dashboard)
+  # ----------------------------------------------------------------------------
+  dashboard-service:
+    build:
+      context: ./services/dashboard-service
+      dockerfile: Dockerfile
+    container_name: smart_campus_dashboard_service
+    restart: unless-stopped
+    environment:
+      PORT: 5007
+      DASHBOARD_PORT: 5007
+      NODE_ENV: ${NODE_ENV:-production}
+      MONGODB_URI: ${DASHBOARD_MONGODB_URI:?DASHBOARD_MONGODB_URI is required}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:?INTERNAL_SERVICE_SECRET is required}
+      STUDENT_SERVICE_URL: http://student-service:5002
+      FACULTY_SERVICE_URL: http://faculty-service:5003
+      COURSE_SERVICE_URL: http://course-service:5004
+      ATTENDANCE_SERVICE_URL: http://attendance-service:5005
+      ANNOUNCEMENT_SERVICE_URL: http://announcement-service:5006
+      DASHBOARD_CACHE_TTL_SECONDS: ${DASHBOARD_CACHE_TTL_SECONDS:-60}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+      SERVICE_TIMEOUT_MS: ${SERVICE_TIMEOUT_MS:-4000}
+    depends_on:
+      student-service:
+        condition: service_healthy
+      faculty-service:
+        condition: service_healthy
+      course-service:
+        condition: service_healthy
+      attendance-service:
+        condition: service_healthy
+      announcement-service:
+        condition: service_healthy
+    networks:
+      - campus_net
+    healthcheck:
+      test: [ "CMD", "wget", "-qO-", "http://localhost:5007/readyz" ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # ----------------------------------------------------------------------------
+  # 8. API Gateway
+  # ----------------------------------------------------------------------------
+  api-gateway:
+    build:
+      context: ./api-gateway
+      dockerfile: Dockerfile
+    container_name: smart_campus_api_gateway
+    restart: unless-stopped
+    ports:
+      - "${GATEWAY_HOST_PORT:-5080}:5000"
+    environment:
+      PORT: 5000
+      GATEWAY_PORT: 5000
+      NODE_ENV: ${NODE_ENV:-production}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+      SERVICE_TIMEOUT_MS: ${SERVICE_TIMEOUT_MS:-8000}
+      AUTH_SERVICE_URL: http://auth-service:5001
+      STUDENT_SERVICE_URL: http://student-service:5002
+      FACULTY_SERVICE_URL: http://faculty-service:5003
+      COURSE_SERVICE_URL: http://course-service:5004
+      ATTENDANCE_SERVICE_URL: http://attendance-service:5005
+      ANNOUNCEMENT_SERVICE_URL: http://announcement-service:5006
+      DASHBOARD_SERVICE_URL: http://dashboard-service:5007
+    depends_on:
+      auth-service:
+        condition: service_healthy
+      student-service:
+        condition: service_healthy
+      faculty-service:
+        condition: service_healthy
+      course-service:
+        condition: service_healthy
+      attendance-service:
+        condition: service_healthy
+      announcement-service:
+        condition: service_healthy
+      dashboard-service:
+        condition: service_healthy
+    networks:
+      - campus_net
+    healthcheck:
+      test: [ "CMD", "wget", "-qO-", "http://localhost:5000/readyz" ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # ----------------------------------------------------------------------------
+  # 9. React / TanStack Start Frontend
+  # ----------------------------------------------------------------------------
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
       args:
-        VITE_API_URL: http://localhost:5001/api
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:5080/api}
+        VITE_BACKEND_URL: ${VITE_BACKEND_URL:-http://localhost:5080}
     container_name: smart_campus_frontend
     restart: unless-stopped
     ports:
       - "5173:5173"
     environment:
-      VITE_API_URL: http://localhost:5001/api
-      VITE_BACKEND_URL: http://backend:5000
+      VITE_API_URL: ${VITE_API_URL:-http://localhost:5080/api}
+      VITE_BACKEND_URL: ${VITE_BACKEND_URL:-http://localhost:5080}
     depends_on:
-      backend:
+      api-gateway:
         condition: service_healthy
     networks:
       - campus_net
-
-volumes:
-  mongodb_data:
-    driver: local
+    healthcheck:
+      test: [ "CMD", "wget", "-qO-", "http://localhost:5173/" ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
 
 networks:
   campus_net:
